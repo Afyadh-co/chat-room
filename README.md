@@ -75,6 +75,19 @@ PORT=8080 node server.js
 
 ---
 
+## 🐳 Deploy dengan Docker
+
+Project ini sudah punya `Dockerfile`, jadi bisa langsung dideploy ke platform container apapun (Sumopod, Railway, Coolify, dll) dengan menghubungkan repo Git-nya.
+
+```bash
+docker build -t ruang-ngobrol .
+docker run -p 3000:3000 -e TEACHER_PASSWORD=passwordkamu ruang-ngobrol
+```
+
+Saat setup di platform hosting, isi environment variable `TEACHER_PASSWORD` dan pastikan port yang di-expose adalah **3000** (atau sesuaikan lewat env `PORT`).
+
+---
+
 ## 🌐 Deploy ke VPS
 
 ### Menggunakan PM2 (rekomendasi)
@@ -148,6 +161,9 @@ sudo certbot --nginx -d domainmu.com
 ruang-ngobrol-kelas/
 ├── server.js          ← Server Node.js (Socket.io + Express)
 ├── package.json       ← Dependency & script npm
+├── Dockerfile         ← Image untuk deploy via container (Sumopod, dll)
+├── .dockerignore      ← File yang dikecualikan saat build image
+├── .gitignore         ← File yang dikecualikan dari Git
 ├── README.md          ← Panduan ini
 └── public/
     └── index.html     ← Tampilan web (HTML + CSS + JS)
