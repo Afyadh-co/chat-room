@@ -1,0 +1,17 @@
+{
+  "name": "ruang-ngobrol-kelas",
+  "version": "1.0.0",
+  "description": "Web chat real-time untuk kelas anak-anak dengan fitur moderasi guru",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "npx nodemon server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
