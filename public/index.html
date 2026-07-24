@@ -391,6 +391,12 @@ let teacherPassCache = '';
 let verifiedRoomId = '';
 let verifiedRoomName = '';
 
+// ── SESSION PERSISTENCE (survive page refresh) ────────────────────────────
+const SESSION_KEY = 'ronk_session';
+function saveSession(data) { localStorage.setItem(SESSION_KEY, JSON.stringify(data)); }
+function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; } }
+function clearSession() { localStorage.removeItem(SESSION_KEY); }
+
 // ── SCREEN UTILS ───────────────────────────────────────────────────────────
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -505,6 +511,7 @@ function teacherLogin() {
         teacherPassCache = pass;
         isTeacher = true;
         document.body.classList.add('is-teacher');
+        saveSession({ role: 'teacher', teacherPassword: pass, nickname: '', color: myColor, roomId: '', roomName: '', roomCode: '' });
         show('dash-screen');
         renderRoomList(data);
       })
@@ -518,6 +525,7 @@ function logoutTeacher() {
   teacherPassCache = '';
   isTeacher = false;
   document.body.classList.remove('is-teacher');
+  clearSession();
   show('role-screen');
 }
 
@@ -609,19 +617,43 @@ function ensureSocket(cb) {
   });
   socket.on('allCleared', () => { document.getElementById('messages').innerHTML = ''; });
   socket.on('users', updateUserList);
-  socket.on('kicked', () => { socket.disconnect(); document.getElementById('kicked-ov').classList.add('show'); });
+  socket.on('kicked', () => { clearSession(); socket.disconnect(); document.getElementById('kicked-ov').classList.add('show'); });
   socket.on('roomClosed', () => { alert('Guru menutup ruang kelas ini.'); leaveChat(); });
+  socket.on('joinError', ({ error }) => {
+    clearSession();
+    alert(error || 'Ruang kelas tidak ditemukan atau sudah ditutup.');
+    myRoomId = ''; myRoomName = ''; myRoomCode = '';
+    if (isTeacher) {
+      document.body.classList.add('is-teacher');
+      show('dash-screen');
+      refreshRoomList();
+    } else {
+      document.body.classList.remove('is-teacher');
+      show('role-screen');
+    }
+  });
 
   socket.on('history', () => {
     // transition to chat screen once history arrives
     const teacher = myNick === 'Guru' && isTeacher;
     if (teacher) { document.getElementById('panel-btn').style.display='block'; }
+    document.body.classList.toggle('is-teacher', isTeacher);
     document.getElementById('c-room').textContent = '📚 ' + myRoomName;
     document.getElementById('c-code-badge').textContent = myRoomCode;
     document.getElementById('sb-code').textContent = myRoomCode;
     setStatus(true, 'Terhubung ke ruang chat');
     show('chat-screen');
     document.getElementById('cin').focus();
+
+    saveSession({
+      role: isTeacher ? 'teacher' : 'student',
+      teacherPassword: isTeacher ? teacherPassCache : '',
+      nickname: myNick,
+      color: myColor,
+      roomId: myRoomId,
+      roomName: myRoomName,
+      roomCode: myRoomCode
+    });
   });
 }
 
@@ -649,10 +681,15 @@ function leaveChat() {
   document.getElementById('messages').innerHTML = '';
   document.getElementById('u-list').innerHTML = '';
   document.getElementById('t-sidebar').classList.remove('open');
-  document.body.classList.remove('is-teacher');
   verifiedRoomId = ''; verifiedRoomName = '';
-  if (isTeacher) { show('dash-screen'); refreshRoomList(); }
+  if (isTeacher) {
+    document.body.classList.add('is-teacher');
+    saveSession({ role: 'teacher', teacherPassword: teacherPassCache, nickname: '', color: myColor, roomId: '', roomName: '', roomCode: '' });
+    show('dash-screen'); refreshRoomList();
+  }
   else {
+    document.body.classList.remove('is-teacher');
+    clearSession();
     // reset student steps
     document.getElementById('step-code').classList.remove('active');
     document.getElementById('step-nick').classList.add('active');
@@ -715,6 +752,35 @@ function setStatus(ok, txt) {
 function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+
+// ── RESTORE SESSION ON PAGE LOAD ──────────────────────────────────────────
+(function restoreSession() {
+  const s = loadSession();
+  if (!s) return;
+
+  if (s.role === 'teacher') {
+    teacherPassCache = s.teacherPassword;
+    isTeacher = true;
+    document.body.classList.add('is-teacher');
+    myColor = s.color || myColor;
+
+    if (s.roomId) {
+      myNick = 'Guru';
+      connectAndJoin(s.roomId, s.roomName, s.roomCode, true);
+    } else {
+      fetch('/api/rooms', { headers: { 'x-teacher-password': s.teacherPassword } })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(data => { show('dash-screen'); renderRoomList(data); })
+        .catch(() => { clearSession(); isTeacher = false; document.body.classList.remove('is-teacher'); show('role-screen'); });
+    }
+  } else if (s.role === 'student' && s.roomId) {
+    myNick = s.nickname;
+    myColor = s.color || myColor;
+    connectAndJoin(s.roomId, s.roomName, s.roomCode, false);
+  } else {
+    clearSession();
+  }
+})();
 </script>
 </body>
 </html>
