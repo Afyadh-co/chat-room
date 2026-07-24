@@ -564,7 +564,7 @@ function renderRoomList(rooms) {
 function deleteRoom(roomId) {
   if (!confirm('Tutup dan hapus ruang kelas ini?')) return;
   ensureSocket(() => {
-    socket.emit('deleteRoom', { roomId });
+    socket.emit('deleteRoom', { roomId, teacherPassword: teacherPassCache });
     setTimeout(refreshRoomList, 400);
   });
 }

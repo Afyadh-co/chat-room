@@ -88,9 +88,9 @@ io.on('connection', (socket) => {
   });
 
   // ── TEACHER: DELETE ROOM ──────────────────────────────────────────────────
-  socket.on('deleteRoom', ({ roomId }) => {
-    const u = socket.userInfo;
-    if (!u || !u.isTeacher) return;
+  socket.on('deleteRoom', ({ roomId, teacherPassword }) => {
+    const authorized = (socket.userInfo && socket.userInfo.isTeacher) || teacherPassword === TEACHER_PASSWORD;
+    if (!authorized) return;
     const room = rooms.get(roomId);
     if (!room) return;
 
